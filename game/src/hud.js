@@ -147,7 +147,7 @@
     var scale = Math.min(w, h) / (cfg.sectorHalf * 2 + 200);
     var cx = w / 2, cy = h / 2;
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(5, 8, 22, 0.92)';
+    ctx.fillStyle = '#050816';
     ctx.fillRect(0, 0, w, h);
 
     // Label manager: draw a label only if its box does not hit one already drawn.
@@ -170,15 +170,24 @@
       return true;
     }
 
-    // Ring guides, labelled at the top of each circle.
+    // Ring guides, labelled at the left of each circle (never under the centred ship label).
+    // Reserve the ship label's box first, so a ring label never prints under it.
+    var shipM0 = toMap(state.ship.x, state.ship.y);
+    ctx.font = 'bold 12px monospace';
+    var shipText0 = 'AETHELGARD EXPLORER';
+    var shipW0 = ctx.measureText(shipText0).width;
+    drawnLabels.push({ x: shipM0.x - shipW0 / 2 - 4, y: shipM0.y - 24 - 11, w: shipW0 + 8, h: 16 });
     var r;
     for (r = 0; r < cfg.rings.length; r++) {
       ctx.strokeStyle = r === 0 ? 'rgba(105, 240, 174, 0.25)' : r === 3 ? 'rgba(255, 82, 82, 0.3)' : 'rgba(143, 163, 200, 0.2)';
       ctx.beginPath();
       ctx.arc(cx, cy, cfg.rings[r].max * scale, 0, Math.PI * 2);
       ctx.stroke();
-      drawLabel(cx + 6, cy - cfg.rings[r].max * scale + 12,
-        'RING ' + (r + 1) + (r === 3 ? ' · FRINGE' : ''), 'rgba(143, 163, 200, 0.8)');
+      var ringText = 'RING ' + (r + 1) + (r === 3 ? ' · FRINGE' : '');
+      ctx.font = '11px monospace';
+      var ringW = ctx.measureText(ringText).width;
+      drawLabel(cx - cfg.rings[r].max * scale - 6 - ringW, cy + 4,
+        ringText, 'rgba(143, 163, 200, 0.8)');
     }
 
     function toMap(x, y) { return { x: cx + x * scale, y: cy + y * scale }; }
