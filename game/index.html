@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voidseeker: The Stellar Fringe</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #050816; }
+  body { font-family: monospace, 'Courier New', monospace; color: #dfe9ff; }
+  #game-canvas { position: fixed; inset: 0; display: block; }
+
+  .hud-panel {
+    position: fixed; z-index: 5;
+    background: rgba(8, 14, 34, 0.82);
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    border-radius: 6px; padding: 10px 12px;
+    font-size: 13px; line-height: 1.5;
+  }
+  #hud-left { top: 12px; left: 12px; width: 230px; }
+  #hud-right { top: 12px; right: 12px; width: 230px; text-align: right; }
+  .bar-row { margin-bottom: 6px; }
+  .bar-label { font-size: 11px; color: #8fa3c8; letter-spacing: 1px; }
+  .bar-track { height: 10px; background: rgba(255,255,255,0.12); border-radius: 5px; overflow: hidden; margin-top: 2px; }
+  .bar-fill { height: 100%; width: 100%; transition: width 0.2s; }
+  .res-line { font-size: 14px; margin: 2px 0; }
+  .res-line b { color: #ffd166; }
+
+  #objectives { top: 12px; left: 50%; transform: translateX(-50%); width: 420px; font-size: 11px; }
+  .objective { color: #8fa3c8; }
+  .objective.done { color: #69f0ae; text-decoration: line-through; }
+
+  #minimap-wrap { position: fixed; right: 12px; bottom: 150px; z-index: 5; text-align: center; }
+  #minimap-wrap .bar-label { display: block; margin-bottom: 3px; }
+  #minimap { border: 1px solid rgba(0, 229, 255, 0.35); border-radius: 4px; }
+
+  #log-drawer {
+    left: 12px; right: 12px; bottom: 12px; height: 118px;
+    display: flex; flex-direction: column;
+  }
+  #log-drawer .bar-label { margin-bottom: 4px; }
+  #log-list { overflow-y: auto; flex: 1; font-size: 12px; }
+  .log-line { padding: 1px 0; color: #c6d4f0; }
+  .log-discovery { color: #69f0ae; }
+  .log-warn { color: #ff8a80; }
+
+  #flash-message {
+    position: fixed; top: 150px; left: 50%; transform: translateX(-50%); z-index: 6;
+    background: rgba(8, 14, 34, 0.9); border: 1px solid #ffd166; color: #ffd166;
+    padding: 6px 14px; border-radius: 4px; font-size: 13px; opacity: 0; transition: opacity 0.3s;
+    pointer-events: none; white-space: nowrap;
+  }
+
+  #probe-panel {
+    position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 6;
+    width: 380px; display: none; text-align: center;
+  }
+  #probe-panel .bar-track { height: 12px; }
+
+  #map-overlay {
+    position: fixed; inset: 0; z-index: 8; display: none;
+    background: rgba(3, 5, 14, 0.88);
+  }
+  #map-canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+
+  #dock-panel {
+    position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 6;
+    width: 460px; display: none;
+  }
+  #dock-panel h3 { color: #ffd166; font-size: 13px; margin-bottom: 6px; letter-spacing: 1px; }
+  #dock-panel .dock-line { font-size: 12px; color: #c6d4f0; margin: 2px 0; }
+  #dock-panel .dock-status { margin-top: 6px; color: #69f0ae; font-size: 12px; }
+
+  #screen-overlay {
+    position: fixed; inset: 0; z-index: 10; display: flex;
+    align-items: center; justify-content: center;
+    background: rgba(3, 5, 14, 0.78);
+  }
+  #screen-card {
+    width: 560px; max-width: 90vw; padding: 28px 32px;
+    background: rgba(8, 14, 34, 0.95); border: 1px solid rgba(0, 229, 255, 0.5);
+    border-radius: 8px; text-align: center;
+  }
+  #screen-title { font-size: 34px; letter-spacing: 6px; color: #00e5ff; margin-bottom: 12px; }
+  #screen-body { font-size: 14px; line-height: 1.7; color: #c6d4f0; }
+  #screen-body p { margin-bottom: 10px; }
+  #screen-hint { margin-top: 14px; font-size: 12px; color: #ffd166; letter-spacing: 1px; }
+
+  #selftest {
+    position: fixed; left: 12px; top: 50%; z-index: 20; display: none;
+    background: rgba(0,0,0,0.85); color: #69f0ae; font-size: 11px;
+    padding: 8px; white-space: pre; border: 1px solid #69f0ae; max-width: 500px;
+  }
+  #controls-hint {
+    position: fixed; left: 12px; bottom: 140px; z-index: 5;
+    font-size: 11px; color: #8fa3c8;
+  }
+</style>
+</head>
+<body>
+<canvas id="game-canvas"></canvas>
+
+<div id="hud-left" class="hud-panel">
+  <div class="bar-row">
+    <div class="bar-label" id="fuel-text">FUEL 100 / 100</div>
+    <div class="bar-track"><div class="bar-fill" id="fuel-bar"></div></div>
+  </div>
+  <div class="bar-row">
+    <div class="bar-label" id="hull-text">HULL 100 / 100</div>
+    <div class="bar-track"><div class="bar-fill" id="hull-bar"></div></div>
+  </div>
+  <div class="bar-label" style="margin-top:4px">AETHELGARD EXPLORER</div>
+</div>
+
+<div id="hud-right" class="hud-panel">
+  <div class="res-line" id="res-credits">◈ 25 CR</div>
+  <div class="res-line" id="res-luminite">◆ 0 Luminite</div>
+  <div class="res-line" id="res-data">▣ 0 Data Cores</div>
+</div>
+
+<div id="objectives" class="hud-panel"></div>
+
+<div id="minimap-wrap">
+  <span class="bar-label">RADAR</span>
+  <canvas id="minimap" width="150" height="150"></canvas>
+</div>
+
+<div id="log-drawer" class="hud-panel">
+  <div class="bar-label">DISCOVERY LOG</div>
+  <div id="log-list"></div>
+</div>
+
+<div id="controls-hint">W/S thrust · A/D rotate · SPACE probe · M map · dock at Hub: F refuel · R repair · C sell · 1/2/3 upgrade</div>
+
+<div id="flash-message"></div>
+
+<div id="probe-panel" class="hud-panel">
+  <div class="bar-label" id="probe-label">PROBING…</div>
+  <div class="bar-track"><div class="bar-fill" id="probe-bar" style="background:#00e5ff"></div></div>
+</div>
+
+<div id="map-overlay"><canvas id="map-canvas"></canvas></div>
+
+<div id="dock-panel" class="hud-panel">
+  <h3>◆ SECTOR HUB — DOCKED ◆</h3>
+  <div class="dock-line" id="dock-fuel"></div>
+  <div class="dock-line" id="dock-repair"></div>
+  <div class="dock-line" id="dock-sell"></div>
+  <div class="dock-line" id="dock-upgrades"></div>
+  <div class="dock-status" id="dock-status"></div>
+</div>
+
+<div id="screen-overlay">
+  <div id="screen-card">
+    <div id="screen-title">VOIDSEEKER</div>
+    <div id="screen-body"></div>
+    <div id="screen-hint"></div>
+  </div>
+</div>
+
+<div id="selftest"></div>
+
+<script src="src/config.js"></script>
+<script src="src/state.js"></script>
+<script src="src/planets.js"></script>
+<script src="src/ship.js"></script>
+<script src="src/hud.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/engine.js"></script>
+</body>
+</html>
